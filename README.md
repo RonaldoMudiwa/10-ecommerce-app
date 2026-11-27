@@ -10,8 +10,8 @@ together into one full-stack app.
 
 ## Status
 
-Day 1 of 7. Money, products, a product store with search, and a shopping
-cart. 58 tests.
+Day 2 of 7. Money, products with search, a shopping cart, customers with
+checked emails and postcodes, and everything saved in SQLite. 100 tests.
 
 ## Getting started
 
@@ -71,8 +71,8 @@ products.get("TENT-2P")                 # NotFoundError if there's no such produ
   old orders still make sense.
 
 `ProductRepository` is the base class for anywhere products are kept.
-Today there's a memory version for tests. Tomorrow adds a SQLite one, and
-nothing that uses it will need to change.
+There's a memory version for tests and a SQLite version for the real
+shop, and nothing that uses them needs to know which one it has.
 
 ## The cart
 
@@ -102,6 +102,73 @@ The cart checks stock when you add things, but somebody else could buy
 the last tent before you pay. So the checkout (Day 3) checks everything
 again. Never trust a cart.
 
+## Customers
+
+```python
+from shop import Address, Customer, InMemoryCustomerRepository
+
+ron = Customer("Ronaldo", " Ron@Example.com ", Address("1 High Street", "Ipswich", "ip11aa"))
+print(ron.email)               # ron@example.com
+print(ron.address.postcode)    # IP1 1AA
+
+customers = InMemoryCustomerRepository()
+ron = customers.add(ron)       # gives back a copy with an id
+customers.find_by_email("RON@example.com")
+```
+
+- **Emails are tidied** (spaces off, lower case) so `Ron@Example.com` and
+  `ron@example.com` are the same person, and one email can only have one
+  account.
+- **Postcodes are checked and tidied.** `ip11aa` becomes `IP1 1AA`. A
+  courier can't deliver to "12345".
+- The checks are simple on purpose. They catch typos, not every fake
+  address. The only real test of an email is sending something to it.
+
+## The database
+
+```python
+from shop import Database, SqliteProductRepository, load_sample_products
+
+db = Database("data/shop.db")          # or Database() for one that lives in memory
+products = SqliteProductRepository(db)
+load_sample_products(products)         # 12 made up products
+```
+
+**Migrations.** The tables are made by a list of numbered steps. The
+database remembers how many have run (`PRAGMA user_version`), so a shop
+that already has data only gets the new steps. Tomorrow's orders table
+will be step 2. It's like ticking off steps on a recipe card, so you
+never add the eggs twice.
+
+**Transactions.** `with db.transaction():` means everything inside
+happens completely or not at all. If anything fails half way, it's all
+undone. Transactions can sit inside each other: only the outside one
+saves. This matters most at checkout, where taking stock and saving the
+order must happen together or not at all.
+
+**Safe SQL.** Every statement uses `?` placeholders, so the values never
+become part of the SQL. A product called `Robert'); DROP TABLE products;--`
+is stored as a funny name, not run as a command. There's a test for that.
+
+**Two layers of checks.** `Product` checks its values, and the table has
+its own `CHECK` rules too (price above 0, stock not below 0). So even
+code that skips the `Product` class can't save nonsense.
+
+**One connection, shared safely.** The web API (Day 4) will answer
+several people at once on different threads, so the connection has a
+lock and they take turns.
+
+**Same rules, two stores.** Every product and customer test runs twice,
+once against the memory store and once against SQLite. If they ever
+behaved differently, a test would fail.
+
+### The sample products
+
+`load_sample_products()` adds 12 **made up** outdoor gear products (tents,
+boots, jackets...). One, the Folding Map Case, has no stock on purpose,
+to show what "out of stock" looks like. Running it twice is safe:
+products that are already there are left alone.
+
 ## Project layout
 
 ```
@@ -109,6 +176,10 @@ shop/
   money.py        Money in whole pennies
   products.py     Product, and where products are kept
   cart.py         the shopping cart
+  customers.py    Customer, Address, and where customers are kept
+  database.py     the SQLite connection, migrations and transactions
+  sqlite_store.py products and customers saved in SQLite
+  sample_data.py  12 made up products for demos
   exceptions.py   the shop's own errors
 tests/            one test file for each module
 ```
