@@ -62,3 +62,9 @@ def customers(store_kind, db):
     if store_kind == "memory":
         return InMemoryCustomerRepository()
     return SqliteCustomerRepository(db)
+
+
+@pytest.fixture
+def orders(store_kind, db):
+    from shop import InMemoryOrderRepository, SqliteOrderRepository
+    return InMemoryOrderRepository() if store_kind == "memory" else SqliteOrderRepository(db)

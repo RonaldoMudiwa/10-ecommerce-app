@@ -15,14 +15,28 @@ from .customers import (
     clean_email,
     clean_postcode,
 )
+from .checkout import CheckoutService, Quote
 from .database import MEMORY, MIGRATIONS, Database
-from .exceptions import CartError, NotFoundError, OutOfStockError, ShopError, ValidationError
+from .delivery import DeliveryPolicy, StandardDelivery
+from .discounts import AmountOff, Discount, DiscountCodes, FreeDelivery, PercentOff
+from .exceptions import (
+    CartError,
+    CheckoutError,
+    NotFoundError,
+    OrderError,
+    OutOfStockError,
+    PaymentError,
+    ShopError,
+    ValidationError,
+)
 from .money import Money
+from .orders import InMemoryOrderRepository, Order, OrderLine, OrderRepository, OrderStatus
+from .payments import FakePaymentGateway, Payment, PaymentGateway
 from .products import SKU_PATTERN, InMemoryProductRepository, Product, ProductRepository
 from .sample_data import load_sample_products, sample_products
-from .sqlite_store import SqliteCustomerRepository, SqliteProductRepository
+from .sqlite_store import SqliteCustomerRepository, SqliteOrderRepository, SqliteProductRepository
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "Money",
@@ -46,10 +60,31 @@ __all__ = [
     "Cart",
     "CartLine",
     "MAX_PER_PRODUCT",
+    "Order",
+    "OrderLine",
+    "OrderStatus",
+    "OrderRepository",
+    "InMemoryOrderRepository",
+    "SqliteOrderRepository",
+    "Discount",
+    "PercentOff",
+    "AmountOff",
+    "FreeDelivery",
+    "DiscountCodes",
+    "DeliveryPolicy",
+    "StandardDelivery",
+    "Payment",
+    "PaymentGateway",
+    "FakePaymentGateway",
+    "CheckoutService",
+    "Quote",
     "ShopError",
     "ValidationError",
     "NotFoundError",
     "OutOfStockError",
     "CartError",
+    "CheckoutError",
+    "PaymentError",
+    "OrderError",
     "__version__",
 ]

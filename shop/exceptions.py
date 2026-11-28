@@ -24,3 +24,15 @@ class OutOfStockError(ShopError):
 
 class CartError(ShopError):
     """The cart can't do what was asked, like removing a product that isn't in it."""
+
+
+class CheckoutError(ShopError):
+    """An order can't be placed, like checking out an empty cart."""
+
+
+class PaymentError(ShopError):
+    """The payment didn't go through, like a declined card."""
+
+
+class OrderError(ShopError):
+    """An order can't change like that, like shipping a cancelled order."""

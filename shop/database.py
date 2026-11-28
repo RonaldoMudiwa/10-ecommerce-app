@@ -34,6 +34,35 @@ MIGRATIONS: list[str] = [
         postcode  TEXT NOT NULL
     );
     """,
+    # 2: orders, and the lines in each order
+    """
+    CREATE TABLE orders (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id     INTEGER NOT NULL REFERENCES customers (id),
+        subtotal_pence  INTEGER NOT NULL,
+        discount_pence  INTEGER NOT NULL,
+        delivery_pence  INTEGER NOT NULL,
+        total_pence     INTEGER NOT NULL,
+        line1           TEXT NOT NULL,
+        line2           TEXT NOT NULL DEFAULT '',
+        town            TEXT NOT NULL,
+        postcode        TEXT NOT NULL,
+        payment_id      TEXT NOT NULL,
+        placed_at       TEXT NOT NULL,
+        status          TEXT NOT NULL,
+        discount_code   TEXT
+    );
+    CREATE TABLE order_lines (
+        order_id          INTEGER NOT NULL REFERENCES orders (id),
+        position          INTEGER NOT NULL,
+        sku               TEXT NOT NULL,
+        name              TEXT NOT NULL,
+        unit_price_pence  INTEGER NOT NULL,
+        quantity          INTEGER NOT NULL CHECK (quantity > 0),
+        PRIMARY KEY (order_id, position)
+    );
+    CREATE INDEX orders_by_customer ON orders (customer_id);
+    """,
 ]
 
 MEMORY = ":memory:"

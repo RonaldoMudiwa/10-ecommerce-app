@@ -1,4 +1,4 @@
-"""Keeping products and customers in SQLite.
+"""Keeping products, customers and orders in SQLite.
 
 Every SQL statement uses ? placeholders. The values are sent separately
 from the SQL, so text like "'; DROP TABLE products" is only ever text.
@@ -7,11 +7,13 @@ from the SQL, so text like "'; DROP TABLE products" is only ever text.
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 
 from .customers import Address, Customer, CustomerRepository
 from .database import Database
 from .exceptions import NotFoundError, ValidationError
 from .money import Money
+from .orders import Order, OrderLine, OrderRepository, OrderStatus
 from .products import Product, ProductRepository
 
 
@@ -108,3 +110,55 @@ class SqliteCustomerRepository(CustomerRepository):
     def _customer(row: sqlite3.Row) -> Customer:
         address = Address(row["line1"], row["town"], row["postcode"], row["line2"])
         return Customer(row["name"], row["email"], address, row["id"])
+
+
+class SqliteOrderRepository(OrderRepository):
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def add(self, order: Order) -> Order:
+        a = order.address
+        # The order and its lines are saved together, or not at all.
+        with self.db.transaction() as conn:
+            order_id = conn.execute(
+                "INSERT INTO orders (customer_id, subtotal_pence, discount_pence, delivery_pence,"
+                " total_pence, line1, line2, town, postcode, payment_id, placed_at, status,"
+                " discount_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (order.customer_id, order.subtotal.pence, order.discount.pence,
+                 order.delivery.pence, order.total.pence, a.line1, a.line2, a.town, a.postcode,
+                 order.payment_id, order.placed_at.isoformat(), order.status.value,
+                 order.discount_code)).lastrowid
+            conn.executemany(
+                "INSERT INTO order_lines VALUES (?, ?, ?, ?, ?, ?)",
+                [(order_id, position, line.sku, line.name, line.unit_price.pence, line.quantity)
+                 for position, line in enumerate(order.lines)])
+        return order.with_id(order_id)
+
+    def find(self, order_id: int) -> Order | None:
+        rows = self.db.query("SELECT * FROM orders WHERE id = ?", (order_id,))
+        return self._order(rows[0]) if rows else None
+
+    def set_status(self, order_id: int, status: OrderStatus) -> None:
+        with self.db.transaction() as conn:
+            changed = conn.execute("UPDATE orders SET status = ? WHERE id = ?",
+                                   (status.value, order_id)).rowcount
+        if not changed:
+            raise NotFoundError(f"No order with id {order_id}.")
+
+    def for_customer(self, customer_id: int) -> list[Order]:
+        rows = self.db.query("SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC",
+                             (customer_id,))
+        return [self._order(row) for row in rows]
+
+    def _order(self, row: sqlite3.Row) -> Order:
+        lines = tuple(
+            OrderLine(line["sku"], line["name"], Money(line["unit_price_pence"]), line["quantity"])
+            for line in self.db.query(
+                "SELECT * FROM order_lines WHERE order_id = ? ORDER BY position", (row["id"],)))
+        return Order(
+            customer_id=row["customer_id"], lines=lines, subtotal=Money(row["subtotal_pence"]),
+            discount=Money(row["discount_pence"]), delivery=Money(row["delivery_pence"]),
+            total=Money(row["total_pence"]),
+            address=Address(row["line1"], row["town"], row["postcode"], row["line2"]),
+            payment_id=row["payment_id"], placed_at=datetime.fromisoformat(row["placed_at"]),
+            status=OrderStatus(row["status"]), discount_code=row["discount_code"], id=row["id"])

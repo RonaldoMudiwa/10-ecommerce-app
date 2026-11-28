@@ -10,8 +10,9 @@ together into one full-stack app.
 
 ## Status
 
-Day 2 of 7. Money, products with search, a shopping cart, customers with
-checked emails and postcodes, and everything saved in SQLite. 100 tests.
+Day 3 of 7. Money, products with search, a shopping cart, customers,
+SQLite storage, and a full checkout: discount codes, delivery charges,
+payments, orders, shipping and cancelling. 168 tests.
 
 ## Getting started
 
@@ -99,8 +100,8 @@ like dropping another pack of socks into a real basket. Lines stay in the
 order they were added.
 
 The cart checks stock when you add things, but somebody else could buy
-the last tent before you pay. So the checkout (Day 3) checks everything
-again. Never trust a cart.
+the last tent before you pay. So the checkout checks everything again.
+Never trust a cart.
 
 ## Customers
 
@@ -136,8 +137,8 @@ load_sample_products(products)         # 12 made up products
 
 **Migrations.** The tables are made by a list of numbered steps. The
 database remembers how many have run (`PRAGMA user_version`), so a shop
-that already has data only gets the new steps. Tomorrow's orders table
-will be step 2. It's like ticking off steps on a recipe card, so you
+that already has data only gets the new steps. Step 2 adds the orders
+tables. It's like ticking off steps on a recipe card, so you
 never add the eggs twice.
 
 **Transactions.** `with db.transaction():` means everything inside
@@ -169,6 +170,111 @@ boots, jackets...). One, the Folding Map Case, has no stock on purpose,
 to show what "out of stock" looks like. Running it twice is safe:
 products that are already there are left alone.
 
+## Checkout
+
+```python
+from shop import (AmountOff, CheckoutService, DiscountCodes, FakePaymentGateway,
+                  FreeDelivery, Money, PercentOff)
+
+codes = DiscountCodes([
+    PercentOff("SAVE10", 10),
+    AmountOff("WELCOME5", Money.from_pounds("5"), min_spend=Money.from_pounds("30")),
+    FreeDelivery("SHIPFREE"),
+])
+checkout = CheckoutService(products, orders, FakePaymentGateway(), codes,
+                           atomic=db.transaction)
+
+quote = checkout.quote(cart, "save10")       # what it would cost, before paying
+order = checkout.place_order(cart, ron, "tok_ok", code="save10")
+```
+
+```
+1 x Waterproof Walking Boots     £119.00
+3 x Walking Socks                 £22.50
+Subtotal £141.50  Discount -£14.15  Delivery £0.00  Total £127.35
+```
+
+`place_order()` does five things, in this order:
+
+1. **Looks everything up again.** The cart might be old. The price could
+   have changed, or someone else could have bought the last one. So the
+   order uses today's price and today's stock, not the cart's copy.
+2. **Works out the total:** goods, minus any discount, plus delivery.
+3. **Takes the payment.** If the card is declined, it stops here and
+   nothing has changed.
+4. **Takes the stock and saves the order.** If either fails, the money is
+   given back.
+5. **Empties the cart**, only once everything worked.
+
+All of it happens inside one transaction (`atomic`), so it's all or
+nothing, and two people can't both buy the last tent. One gets it, the
+other gets "Sorry, Two Person Tent is out of stock." There's a test for
+exactly that.
+
+### Discount codes
+
+| Code type | Example | Notes |
+| --- | --- | --- |
+| `PercentOff` | 10% off | Rounded to the nearest penny |
+| `AmountOff` | £5 off | Never takes the goods below £0 |
+| `FreeDelivery` | No delivery charge | Nothing off the goods |
+
+Any of them can have a minimum spend ("£5 off when you spend £30.00 or
+more"). Codes work in any case, so `save10` is the same as `SAVE10`. Each
+kind of discount is its own class behind a `Discount` base class, so a new
+kind, like "buy one get one free", is one new class and the checkout
+doesn't change.
+
+### Delivery
+
+`StandardDelivery` charges £3.99, free when the goods come to £50 or more.
+It's worked out on what they pay **after** the discount, so a £5 code
+can't be used to sneak under the free delivery line and get both. It sits
+behind a `DeliveryPolicy` base class, so it can be swapped for something
+like "next day £6.99".
+
+### Payments
+
+A real shop never sees card numbers. The shopper's browser sends the card
+straight to a payment company (like Stripe), which gives back a **token**
+like `tok_abc123`. Our server only ever sees that token. It's like a
+cloakroom ticket: the ticket gets you your coat back, but it isn't the
+coat.
+
+`PaymentGateway` is the base class. `FakePaymentGateway` pretends to take
+payments for tests and demos, and no real money moves: `tok_ok` always
+works and `tok_declined` is always declined, like the test cards real
+payment companies give developers.
+
+## Orders
+
+```python
+checkout.ship(order.id)
+checkout.mark_delivered(order.id)
+checkout.cancel(order.id)        # only before it ships: stock goes back, money is refunded
+orders.for_customer(ron.id)      # newest first
+```
+
+An order only moves forwards, like a parcel tracker:
+
+```
+PAID ---> SHIPPED ---> DELIVERED
+  |
+  +-----> CANCELLED
+```
+
+You can't cancel an order that's already in the van, and a cancelled
+order stays cancelled. Trying gives a clear error, like "Order 7 is
+shipped and can't be cancelled."
+
+Each order line **copies the name and price** when the order is placed.
+If the shop changes the price next week, the order still shows what was
+really paid, like a till receipt.
+
+An order also checks that it adds up: the lines must match the subtotal,
+and subtotal minus discount plus delivery must match the total. An order
+with wrong sums can't be made at all.
+
 ## Project layout
 
 ```
@@ -178,8 +284,13 @@ shop/
   cart.py         the shopping cart
   customers.py    Customer, Address, and where customers are kept
   database.py     the SQLite connection, migrations and transactions
-  sqlite_store.py products and customers saved in SQLite
+  sqlite_store.py products, customers and orders saved in SQLite
   sample_data.py  12 made up products for demos
+  discounts.py    discount codes
+  delivery.py     delivery charges
+  payments.py     taking payments and refunds
+  orders.py       Order, its status, and where orders are kept
+  checkout.py     turning a cart into a paid order, shipping and cancelling
   exceptions.py   the shop's own errors
 tests/            one test file for each module
 ```
