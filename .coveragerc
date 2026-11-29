@@ -3,7 +3,8 @@
 source = shop
 branch = True
 # Only starts the program, so there's nothing to test in it.
-omit = shop/__main__.py
+omit =
+    shop/__main__.py
 
 [report]
 show_missing = True

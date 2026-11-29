@@ -7,6 +7,7 @@ pages on top.
 """
 
 from .cart import MAX_PER_PRODUCT, Cart, CartLine
+from .carts import CartStore
 from .customers import (
     Address,
     Customer,
@@ -34,9 +35,10 @@ from .orders import InMemoryOrderRepository, Order, OrderLine, OrderRepository, 
 from .payments import FakePaymentGateway, Payment, PaymentGateway
 from .products import SKU_PATTERN, InMemoryProductRepository, Product, ProductRepository
 from .sample_data import load_sample_products, sample_products
+from .settings import Settings, Shop, build_shop, default_codes
 from .sqlite_store import SqliteCustomerRepository, SqliteOrderRepository, SqliteProductRepository
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "Money",
@@ -77,6 +79,11 @@ __all__ = [
     "PaymentGateway",
     "FakePaymentGateway",
     "CheckoutService",
+    "CartStore",
+    "Shop",
+    "Settings",
+    "build_shop",
+    "default_codes",
     "Quote",
     "ShopError",
     "ValidationError",

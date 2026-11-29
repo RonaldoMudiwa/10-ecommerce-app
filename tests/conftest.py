@@ -68,3 +68,26 @@ def customers(store_kind, db):
 def orders(store_kind, db):
     from shop import InMemoryOrderRepository, SqliteOrderRepository
     return InMemoryOrderRepository() if store_kind == "memory" else SqliteOrderRepository(db)
+
+
+@pytest.fixture
+def shop():
+    """A whole shop in memory, with the made up products."""
+    from shop import Shop, load_sample_products
+    the_shop = Shop(Database())
+    load_sample_products(the_shop.products)
+    yield the_shop
+    the_shop.db.close()
+
+
+@pytest.fixture
+def client(shop):
+    from fastapi.testclient import TestClient
+
+    from shop.app import create_app
+    with TestClient(create_app(shop)) as test_client:
+        yield test_client
+
+
+GUEST = {"name": "Ronaldo", "email": "ron@example.com",
+         "address": {"line1": "1 High Street", "town": "Ipswich", "postcode": "ip1 1aa"}}

@@ -63,7 +63,8 @@ class Money:
 
     @property
     def pounds(self) -> Decimal:
-        return Decimal(self.pence) / 100
+        """Like Decimal("12.50"), always with 2 decimal places."""
+        return (Decimal(self.pence) / 100).quantize(Decimal("0.01"))
 
     def __str__(self) -> str:
         sign = "-" if self.pence < 0 else ""

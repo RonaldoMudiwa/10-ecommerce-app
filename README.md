@@ -10,9 +10,9 @@ together into one full-stack app.
 
 ## Status
 
-Day 3 of 7. Money, products with search, a shopping cart, customers,
-SQLite storage, and a full checkout: discount codes, delivery charges,
-payments, orders, shipping and cancelling. 168 tests.
+Day 4 of 7. Money, products with search, a shopping cart, customers,
+SQLite storage, a full checkout (discount codes, delivery, payments,
+orders, shipping and cancelling), and a web API with FastAPI. 198 tests.
 
 ## Getting started
 
@@ -21,6 +21,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 pytest --cov
+python -m shop                  # then open http://127.0.0.1:8000/docs
 ```
 
 ## Money in whole pennies
@@ -275,6 +276,84 @@ An order also checks that it adds up: the lines must match the subtotal,
 and subtotal minus discount plus delivery must match the total. An order
 with wrong sums can't be made at all.
 
+## The web API
+
+```bash
+python -m shop
+```
+
+Then open **http://127.0.0.1:8000/docs**. FastAPI builds that page
+itself, and every endpoint can be tried from it. The shop is saved in
+`data/shop.db` (set `SHOP_DB=memory` to keep it in memory instead), and
+the 12 made up products are added the first time.
+
+| Method and URL | What it does |
+| --- | --- |
+| `GET /api/products?q=tent&category=Camping` | List or search products |
+| `GET /api/products/{sku}` | One product |
+| `GET /api/categories` | Every category |
+| `POST /api/carts` | A new, empty cart (201) |
+| `GET /api/carts/{id}?code=SAVE10` | The cart, priced with today's prices and the code |
+| `POST /api/carts/{id}/items` | Add a product: `{"sku": "TENT-2P", "quantity": 1}` |
+| `PUT /api/carts/{id}/items/{sku}` | Change how many: `{"quantity": 2}` (0 takes it out) |
+| `DELETE /api/carts/{id}/items/{sku}` | Take it out |
+| `POST /api/orders` | Check out (201) |
+| `GET /api/orders/{id}?email=...` | Look up an order |
+
+Checking out sends the cart, the shopper's details and a payment token:
+
+```json
+{
+  "cart_id": "ue5VJJ64ga6QMDB26UtYsQ",
+  "customer": {"name": "Ronaldo", "email": "ron@example.com",
+               "address": {"line1": "1 High Street", "town": "Ipswich", "postcode": "IP1 1AA"}},
+  "payment_token": "tok_ok",
+  "discount_code": "SAVE10"
+}
+```
+
+A few things worth knowing:
+
+- **Money is sent as text**, like `"89.99"`, never as a float, so no
+  pennies get lost on the way.
+- **Carts have long random ids**, like a cloakroom ticket nobody can
+  guess. They're kept in memory, like baskets in a real shop: if the shop
+  shuts, they're emptied. Orders are what's saved in the database.
+- **Guest checkout:** a shopper doesn't need an account. Using the same
+  email again links the order to the same customer.
+- **Looking up an order needs the order number and the email**, like a
+  "track my order" page. A wrong email gets the same answer as a wrong
+  number, so nobody can find out which order numbers exist by guessing.
+- **Unknown fields are refused**, so a typo like `"quantiy"` gets a clear
+  error instead of being ignored.
+- **Discount codes for the demo:** `SAVE10` (10% off), `WELCOME5` (£5 off
+  when you spend £30) and `SHIPFREE` (free delivery). Payments are pretend:
+  `tok_ok` works and `tok_declined` is declined.
+
+### Errors
+
+Every error has the same shape, so a program using the API only has to
+learn one:
+
+```json
+{"detail": "Sorry, only 4 of Family Tent left.", "code": "out_of_stock", "fields": []}
+```
+
+| What went wrong | Status | code |
+| --- | --- | --- |
+| No such product, cart or order | 404 | `not_found` |
+| Not enough stock | 409 | `out_of_stock` |
+| The card was declined | 402 | `payment_failed` |
+| Bad details, like a wrong postcode or an unknown code | 422 | `invalid` |
+| Empty cart, or taking out something that isn't there | 422 | `checkout` / `cart` |
+| A bug on our side | 500 | `server_error` (the details go in our log, never to the shopper) |
+
+Each endpoint is a few lines: read the request, ask the shop, send back
+JSON. The rules all live in the classes from Days 1 to 3, so the API
+can't break them. `Shop` puts every part together in one place, and
+`create_app(shop)` lets the tests build an app with a fresh shop in
+memory.
+
 ## Project layout
 
 ```
@@ -291,6 +370,13 @@ shop/
   payments.py     taking payments and refunds
   orders.py       Order, its status, and where orders are kept
   checkout.py     turning a cart into a paid order, shipping and cancelling
+  carts.py        shoppers' carts by id, while they browse
+  settings.py     settings from the environment, and Shop, which joins it all up
+  schemas.py      the JSON the API accepts and sends back
+  api.py          the API endpoints
+  errors.py       one shape for every error
+  app.py          builds the FastAPI app
+  main.py         the app the web server runs
   exceptions.py   the shop's own errors
 tests/            one test file for each module
 ```
