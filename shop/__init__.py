@@ -6,6 +6,14 @@ pages on top.
     from shop import Cart, Money, Product
 """
 
+from .accounts import (
+    AccountService,
+    AccountStore,
+    InMemoryAccountStore,
+    PasswordHasher,
+    password_problems,
+    token_hash,
+)
 from .cart import MAX_PER_PRODUCT, Cart, CartLine
 from .carts import CartStore
 from .customers import (
@@ -21,8 +29,10 @@ from .database import MEMORY, MIGRATIONS, Database
 from .delivery import DeliveryPolicy, StandardDelivery
 from .discounts import AmountOff, Discount, DiscountCodes, FreeDelivery, PercentOff
 from .exceptions import (
+    AuthError,
     CartError,
     CheckoutError,
+    ForbiddenError,
     NotFoundError,
     OrderError,
     OutOfStockError,
@@ -36,9 +46,14 @@ from .payments import FakePaymentGateway, Payment, PaymentGateway
 from .products import SKU_PATTERN, InMemoryProductRepository, Product, ProductRepository
 from .sample_data import load_sample_products, sample_products
 from .settings import Settings, Shop, build_shop, default_codes
-from .sqlite_store import SqliteCustomerRepository, SqliteOrderRepository, SqliteProductRepository
+from .sqlite_store import (
+    SqliteAccountStore,
+    SqliteCustomerRepository,
+    SqliteOrderRepository,
+    SqliteProductRepository,
+)
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "Money",
@@ -80,6 +95,13 @@ __all__ = [
     "FakePaymentGateway",
     "CheckoutService",
     "CartStore",
+    "AccountService",
+    "AccountStore",
+    "InMemoryAccountStore",
+    "SqliteAccountStore",
+    "PasswordHasher",
+    "password_problems",
+    "token_hash",
     "Shop",
     "Settings",
     "build_shop",
@@ -93,5 +115,7 @@ __all__ = [
     "CheckoutError",
     "PaymentError",
     "OrderError",
+    "AuthError",
+    "ForbiddenError",
     "__version__",
 ]

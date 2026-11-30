@@ -36,3 +36,11 @@ class PaymentError(ShopError):
 
 class OrderError(ShopError):
     """An order can't change like that, like shipping a cancelled order."""
+
+
+class AuthError(ShopError):
+    """Not logged in, a wrong password, or a log in that has run out."""
+
+
+class ForbiddenError(ShopError):
+    """Logged in, but not allowed to do this, like a shopper trying to change prices."""

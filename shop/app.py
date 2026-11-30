@@ -9,6 +9,8 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from . import __version__
+from .accounts_api import admin as admin_router
+from .accounts_api import router as accounts_router
 from .api import router
 from .database import Database
 from .errors import add_error_handlers
@@ -31,6 +33,8 @@ def create_app(shop: Shop | None = None) -> FastAPI:
     app = FastAPI(title="Outdoor Shop", version=__version__, description=DESCRIPTION)
     app.state.shop = shop
     app.include_router(router)
+    app.include_router(accounts_router)
+    app.include_router(admin_router)
     add_error_handlers(app)
 
     @app.get("/health", tags=["health"])

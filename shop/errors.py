@@ -18,8 +18,10 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .exceptions import (
+    AuthError,
     CartError,
     CheckoutError,
+    ForbiddenError,
     NotFoundError,
     OrderError,
     OutOfStockError,
@@ -33,6 +35,8 @@ log = logging.getLogger("shop")
 # Each of our errors, the HTTP status it becomes, and its short code.
 # Checked from the top, so the more specific errors come first.
 ERROR_TABLE: list[tuple[type[ShopError], int, str]] = [
+    (AuthError, status.HTTP_401_UNAUTHORIZED, "not_logged_in"),
+    (ForbiddenError, status.HTTP_403_FORBIDDEN, "forbidden"),
     (NotFoundError, status.HTTP_404_NOT_FOUND, "not_found"),
     (OutOfStockError, status.HTTP_409_CONFLICT, "out_of_stock"),
     (OrderError, status.HTTP_409_CONFLICT, "order_status"),
@@ -71,7 +75,9 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ShopError)
     def shop_error(request: Request, error: ShopError) -> JSONResponse:
         status_code, code = status_for(error)
-        return reply(status_code, str(error), code)
+        # 401 answers should say how to log in, as the HTTP rules ask.
+        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        return reply(status_code, str(error), code, headers=headers)
 
     @app.exception_handler(RequestValidationError)
     def bad_request(request: Request, error: RequestValidationError) -> JSONResponse:

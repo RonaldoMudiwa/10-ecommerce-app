@@ -10,9 +10,10 @@ together into one full-stack app.
 
 ## Status
 
-Day 4 of 7. Money, products with search, a shopping cart, customers,
+Day 5 of 7. Money, products with search, a shopping cart, customers,
 SQLite storage, a full checkout (discount codes, delivery, payments,
-orders, shipping and cancelling), and a web API with FastAPI. 198 tests.
+orders, shipping and cancelling), a web API with FastAPI, and accounts
+with logging in and admin. 238 tests.
 
 ## Getting started
 
@@ -354,6 +355,69 @@ can't break them. `Shop` puts every part together in one place, and
 `create_app(shop)` lets the tests build an app with a fresh shop in
 memory.
 
+## Accounts and admin
+
+```bash
+set SHOP_ADMIN_EMAILS=boss@example.com     # Windows. Accounts with this email are admins
+python -m shop
+```
+
+| Method and URL | What it does |
+| --- | --- |
+| `POST /api/accounts` | Sign up: name, email, password and address (201) |
+| `POST /api/login` | Log in with email and password, get a token |
+| `POST /api/logout` | Log out (204) |
+| `GET /api/me` | Who am I? |
+| `GET /api/me/orders` | My orders, newest first |
+| `POST /api/me/checkout` | Check out with my saved details (201) |
+| `POST /api/me/orders/{id}/cancel` | Cancel my order, if it hasn't shipped |
+| `POST /api/admin/products` | Add a product (admins only) |
+| `PATCH /api/admin/products/{sku}` | Change a price or stock, or hide a product |
+| `GET /api/admin/orders/{id}` | See any order |
+| `POST /api/admin/orders/{id}/ship`, `/deliver`, `/cancel` | Move any order along |
+
+After logging in, send the token with every request:
+
+```
+Authorization: Bearer <token>
+```
+
+It works like a wristband at a festival: show it at the gate and you're
+in, with no need to buy another ticket. On the `/docs` page, click
+**Authorize** and paste the token in.
+
+How it's kept safe (the same ideas as Week 4, kept small):
+
+- **Passwords are hashed, never stored.** A hash is like a fingerprint:
+  you can check a finger matches, but you can't rebuild the finger from
+  the print. Each password gets its own random salt, and the hashing is
+  done 600,000 times, so guessing is slow for an attacker but one log in
+  is still quick.
+- **Password rules** (10 characters, a letter and a number) are all
+  listed at once, so people can fix everything in one go.
+- **Only a hash of each token is stored.** If the database leaked, the
+  tokens in it couldn't be used.
+- **Log ins run out after 12 hours.** Logging out on one device doesn't
+  log you out everywhere else.
+- **"That email and password don't match"** is the answer for a wrong
+  password and for an unknown email, and both take the same time. So
+  nobody can use the log in page to find out who shops here.
+- **You only ever see your own orders.** Someone else's order looks
+  exactly like one that doesn't exist (404), not "forbidden", which would
+  give away that it's there.
+- **Guests can't use an account's email.** Otherwise anyone could add
+  orders to your account. And you can't sign up with an email that guests
+  have already used: a real shop would first email you a link to prove
+  the address is yours.
+- **Admins are set by the `SHOP_ADMIN_EMAILS` setting**, not by anything
+  sent to the API, so nobody can make themselves an admin.
+
+| Status | code | When |
+| --- | --- | --- |
+| 401 | `not_logged_in` | No token, a wrong one, or it ran out |
+| 403 | `forbidden` | Logged in, but not an admin |
+| 409 | `order_status` | Like cancelling an order that's already shipped |
+
 ## Project layout
 
 ```
@@ -373,7 +437,9 @@ shop/
   carts.py        shoppers' carts by id, while they browse
   settings.py     settings from the environment, and Shop, which joins it all up
   schemas.py      the JSON the API accepts and sends back
-  api.py          the API endpoints
+  api.py          the API endpoints for products, carts and orders
+  accounts.py     passwords, log ins and admins
+  accounts_api.py the API endpoints for accounts, my orders and admin
   errors.py       one shape for every error
   app.py          builds the FastAPI app
   main.py         the app the web server runs

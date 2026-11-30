@@ -73,8 +73,10 @@ def orders(store_kind, db):
 @pytest.fixture
 def shop():
     """A whole shop in memory, with the made up products."""
-    from shop import Shop, load_sample_products
-    the_shop = Shop(Database())
+    from shop import PasswordHasher, Shop, load_sample_products
+    # Few hashing rounds so the tests stay quick. The real shop uses 600,000.
+    the_shop = Shop(Database(), admin_emails=["boss@example.com"],
+                    hasher=PasswordHasher(rounds=1000))
     load_sample_products(the_shop.products)
     yield the_shop
     the_shop.db.close()
@@ -91,3 +93,18 @@ def client(shop):
 
 GUEST = {"name": "Ronaldo", "email": "ron@example.com",
          "address": {"line1": "1 High Street", "town": "Ipswich", "postcode": "ip1 1aa"}}
+
+
+PASSWORD = "correct horse 42"
+
+
+def sign_up(client, email="ron@example.com", password=PASSWORD):
+    return client.post("/api/accounts", json={"name": "Ronaldo", "email": email,
+                                              "password": password, "address": GUEST["address"]})
+
+
+def log_in(client, email="ron@example.com", password=PASSWORD) -> dict:
+    """Signs up and logs in. Gives the header to send with each request."""
+    sign_up(client, email, password)
+    token = client.post("/api/login", json={"email": email, "password": password}).json()["token"]
+    return {"Authorization": f"Bearer {token}"}

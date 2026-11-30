@@ -17,8 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .cart import MAX_PER_PRODUCT, Cart
 from .checkout import Quote
-from .customers import Address
+from .customers import Address, Customer
 from .orders import Order
+from .money import Money
 from .products import Product
 
 
@@ -143,6 +144,79 @@ class OrderOut(BaseModel):
                    lines=lines, subtotal=order.subtotal.pounds, discount=order.discount.pounds,
                    delivery=order.delivery.pounds, total=order.total.pounds,
                    discount_code=order.discount_code, deliver_to=AddressOut.of(order.address))
+
+
+class SignUpIn(In):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=120)
+    # Passwords are never stripped of spaces: a space can be part of a password.
+    password: str = Field(min_length=1, max_length=200, json_schema_extra={"format": "password"})
+    address: AddressIn
+
+
+class LogInIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=120)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class TokenOut(BaseModel):
+    token: str
+    token_type: str = "bearer"
+    expires_at: datetime
+
+
+class CustomerOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    address: AddressOut
+    is_admin: bool = False
+
+    @classmethod
+    def of(cls, customer: Customer, is_admin: bool = False) -> CustomerOut:
+        return cls(id=customer.id, name=customer.name, email=customer.email,
+                   address=AddressOut.of(customer.address), is_admin=is_admin)
+
+
+class MyCheckoutIn(In):
+    """Checking out when logged in: the name, email and address are already known."""
+
+    cart_id: str = Field(min_length=1, max_length=64)
+    payment_token: str = Field(min_length=1, max_length=100, examples=["tok_ok"])
+    discount_code: str | None = Field(None, max_length=30)
+    address: AddressIn | None = Field(None, description="Leave out to use your saved address")
+
+
+class ProductIn(In):
+    sku: str = Field(min_length=1, max_length=20, examples=["TARP-01"])
+    name: str = Field(min_length=1, max_length=80)
+    price: Decimal = Field(gt=0, max_digits=8, decimal_places=2, examples=["24.99"])
+    category: str = Field(min_length=1, max_length=40)
+    stock: int = Field(0, ge=0)
+    description: str = Field("", max_length=500)
+
+    def to_product(self) -> Product:
+        return Product(self.sku.upper(), self.name, Money.from_pounds(self.price), self.category,
+                       self.stock, self.description)
+
+
+class ProductChanges(In):
+    """Some fields of a product. Anything left out stays as it is."""
+
+    name: str | None = Field(None, min_length=1, max_length=80)
+    price: Decimal | None = Field(None, gt=0, max_digits=8, decimal_places=2)
+    category: str | None = Field(None, min_length=1, max_length=40)
+    stock: int | None = Field(None, ge=0)
+    description: str | None = Field(None, max_length=500)
+    active: bool | None = None
+
+    def changes(self) -> dict:
+        changes = self.model_dump(exclude_unset=True, exclude_none=True)
+        if "price" in changes:
+            changes["price"] = Money.from_pounds(changes["price"])
+        return changes
 
 
 class ErrorOut(BaseModel):

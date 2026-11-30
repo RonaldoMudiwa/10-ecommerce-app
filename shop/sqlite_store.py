@@ -1,4 +1,4 @@
-"""Keeping products, customers and orders in SQLite.
+"""Keeping products, customers, orders and accounts in SQLite.
 
 Every SQL statement uses ? placeholders. The values are sent separately
 from the SQL, so text like "'; DROP TABLE products" is only ever text.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
+from .accounts import AccountStore
 from .customers import Address, Customer, CustomerRepository
 from .database import Database
 from .exceptions import NotFoundError, ValidationError
@@ -162,3 +163,33 @@ class SqliteOrderRepository(OrderRepository):
             address=Address(row["line1"], row["town"], row["postcode"], row["line2"]),
             payment_id=row["payment_id"], placed_at=datetime.fromisoformat(row["placed_at"]),
             status=OrderStatus(row["status"]), discount_code=row["discount_code"], id=row["id"])
+
+
+class SqliteAccountStore(AccountStore):
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def save_password(self, customer_id: int, password_hash: str) -> None:
+        with self.db.transaction() as conn:
+            conn.execute("INSERT OR REPLACE INTO accounts VALUES (?, ?)",
+                         (customer_id, password_hash))
+
+    def password_hash(self, customer_id: int) -> str | None:
+        rows = self.db.query("SELECT password_hash FROM accounts WHERE customer_id = ?",
+                             (customer_id,))
+        return rows[0]["password_hash"] if rows else None
+
+    def add_session(self, hashed_token: str, customer_id: int, expires_at: datetime) -> None:
+        with self.db.transaction() as conn:
+            conn.execute("INSERT INTO sessions VALUES (?, ?, ?)",
+                         (hashed_token, customer_id, expires_at.isoformat()))
+
+    def find_session(self, hashed_token: str) -> tuple[int, datetime] | None:
+        rows = self.db.query("SELECT * FROM sessions WHERE token_hash = ?", (hashed_token,))
+        if not rows:
+            return None
+        return rows[0]["customer_id"], datetime.fromisoformat(rows[0]["expires_at"])
+
+    def end_session(self, hashed_token: str) -> None:
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hashed_token,))

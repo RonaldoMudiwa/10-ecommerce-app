@@ -63,6 +63,18 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX orders_by_customer ON orders (customer_id);
     """,
+    # 3: passwords and log in sessions
+    """
+    CREATE TABLE accounts (
+        customer_id    INTEGER PRIMARY KEY REFERENCES customers (id),
+        password_hash  TEXT NOT NULL
+    );
+    CREATE TABLE sessions (
+        token_hash   TEXT PRIMARY KEY,
+        customer_id  INTEGER NOT NULL REFERENCES customers (id),
+        expires_at   TEXT NOT NULL
+    );
+    """,
 ]
 
 MEMORY = ":memory:"
