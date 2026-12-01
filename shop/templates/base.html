@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Outdoor Shop{% endblock %}</title>
+  <style>
+    :root { --ink: #1f2a24; --muted: #5d6b63; --line: #d9e0db; --brand: #2f6b4f; --bad: #a33a2b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #f6f8f6; }
+    header { background: var(--brand); color: #fff; }
+    header .wrap { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+    header a { color: #fff; text-decoration: none; font-weight: 600; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 1rem; }
+    .note { background: #fff6d9; border: 1px solid #ecd98a; padding: .5rem 1rem; font-size: .9rem; }
+    .error { background: #fbe9e6; border: 1px solid var(--bad); color: var(--bad); padding: .75rem 1rem; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+    .price { font-weight: 700; font-size: 1.1rem; }
+    .muted { color: var(--muted); font-size: .9rem; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+    td.money, th.money { text-align: right; }
+    button, .button { background: var(--brand); color: #fff; border: 0; border-radius: 6px;
+                      padding: .5rem 1rem; font: inherit; cursor: pointer; text-decoration: none; }
+    button.plain { background: none; color: var(--brand); padding: 0; text-decoration: underline; }
+    input, select { font: inherit; padding: .4rem; border: 1px solid var(--line); border-radius: 4px; }
+    label { display: block; margin: .5rem 0 .2rem; }
+    form.inline { display: inline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a href="/">Outdoor Shop</a>
+      <nav>
+        <a href="/track">Track an order</a> &nbsp;
+        <a href="/cart">Cart{% if cart_count %} ({{ cart_count }}){% endif %}</a>
+      </nav>
+    </div>
+  </header>
+  <div class="note"><div class="wrap" style="padding:0">
+    A practice shop: the products are made up and no real money is taken.
+  </div></div>
+  <main class="wrap">
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

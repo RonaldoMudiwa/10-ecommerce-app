@@ -17,13 +17,13 @@ from typing import Iterable, Mapping
 from .accounts import AccountService, PasswordHasher
 from .carts import CartStore
 from .checkout import CheckoutService
-from .customers import Address, Customer, CustomerRepository
+from .customers import Address, Customer, CustomerRepository, clean_email
 from .database import MEMORY, Database
 from .delivery import StandardDelivery
 from .discounts import AmountOff, DiscountCodes, FreeDelivery, PercentOff
-from .exceptions import AuthError
+from .exceptions import AuthError, NotFoundError, ValidationError
 from .money import Money
-from .orders import OrderRepository
+from .orders import Order, OrderRepository
 from .payments import FakePaymentGateway, PaymentGateway
 from .products import ProductRepository
 from .sample_data import load_sample_products
@@ -93,6 +93,22 @@ class Shop:
         if self.accounts.has_account(found):
             raise AuthError("That email has an account. Please log in to use it.")
         return found
+
+    def order_for_email(self, order_id: int, email: str) -> Order:
+        """Like a "track my order" page: the order number and the email must match.
+
+        A wrong email gets the same answer as a wrong number, so nobody can
+        find out which order numbers exist by guessing.
+        """
+        order = self.orders.find(order_id)
+        customer = self.customers.find(order.customer_id) if order else None
+        try:
+            matches = customer is not None and customer.email == clean_email(email)
+        except ValidationError:
+            matches = False
+        if not matches:
+            raise NotFoundError(f"No order {order_id} for that email.")
+        return order
 
 
 def build_shop(settings: Settings, with_samples: bool = True) -> Shop:

@@ -21,8 +21,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from .cart import Cart
-from .customers import clean_email
-from .exceptions import NotFoundError, ValidationError
+from .exceptions import NotFoundError
 from .schemas import (
     CartOut,
     CheckoutIn,
@@ -125,17 +124,5 @@ def place_order(body: CheckoutIn, response: Response, shop: Shop = Depends(get_s
 def get_order(order_id: int, email: str = Query(max_length=120,
                                                 description="The email the order was placed with"),
               shop: Shop = Depends(get_shop)) -> OrderOut:
-    """Like a shop's "track my order" page: you need the order number and the email.
-
-    A wrong email gets the same answer as a wrong number, so nobody can find
-    out which order numbers exist by guessing.
-    """
-    order = shop.orders.find(order_id)
-    customer = shop.customers.find(order.customer_id) if order else None
-    try:
-        matches = customer is not None and customer.email == clean_email(email)
-    except ValidationError:
-        matches = False
-    if not matches:
-        raise NotFoundError(f"No order {order_id} for that email.")
-    return OrderOut.of(order)
+    """Needs the order number and the email it was placed with."""
+    return OrderOut.of(shop.order_for_email(order_id, email))

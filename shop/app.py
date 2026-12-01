@@ -14,6 +14,7 @@ from .accounts_api import router as accounts_router
 from .api import router
 from .database import Database
 from .errors import add_error_handlers
+from .pages import router as pages_router
 from .sample_data import load_sample_products
 from .settings import Shop
 
@@ -35,6 +36,7 @@ def create_app(shop: Shop | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(accounts_router)
     app.include_router(admin_router)
+    app.include_router(pages_router)
     add_error_handlers(app)
 
     @app.get("/health", tags=["health"])

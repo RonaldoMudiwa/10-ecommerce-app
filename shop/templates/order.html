@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.id }} - Outdoor Shop{% endblock %}
+{% block content %}
+{% if thanks %}<h1>Thank you, your order is placed!</h1>
+<p>Your order number is <strong>{{ order.id }}</strong>. You'll need it, with your email, to track the order.</p>
+{% else %}<h1>Order {{ order.id }}</h1>{% endif %}
+<p>Status: <strong>{{ order.status.value }}</strong> &middot; placed {{ order.placed_at.strftime("%d %b %Y %H:%M") }}</p>
+<table>
+  <tr><th>Product</th><th>How many</th><th class="money">Total</th></tr>
+  {% for line in order.lines %}
+  <tr><td>{{ line.name }}</td><td>{{ line.quantity }}</td><td class="money">{{ line.total }}</td></tr>
+  {% endfor %}
+  <tr><td colspan="2">Subtotal</td><td class="money">{{ order.subtotal }}</td></tr>
+  {% if order.discount.pence %}
+  <tr><td colspan="2">Discount ({{ order.discount_code }})</td><td class="money">-{{ order.discount }}</td></tr>
+  {% endif %}
+  <tr><td colspan="2">Delivery</td><td class="money">{{ order.delivery }}</td></tr>
+  <tr><th colspan="2">Total paid</th><th class="money">{{ order.total }}</th></tr>
+</table>
+<p>Delivering to: {{ order.address.lines()|join(", ") }}</p>
+<p><a href="/">Keep shopping</a></p>
+{% endblock %}

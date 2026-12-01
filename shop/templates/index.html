@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="get" action="/">
+  <input name="q" value="{{ q }}" placeholder="Search, e.g. tent" aria-label="Search">
+  <select name="category" aria-label="Category">
+    <option value="">All categories</option>
+    {% for name in categories %}
+      <option {% if name == category %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <button>Search</button>
+</form>
+<p class="muted">{{ products|length }} product{{ "" if products|length == 1 else "s" }}</p>
+<div class="grid">
+  {% for product in products %}
+  <div class="card">
+    <a href="/products/{{ product.sku }}"><strong>{{ product.name }}</strong></a>
+    <p class="muted">{{ product.category }}</p>
+    <p class="price">{{ product.price }}</p>
+    {% if product.can_be_bought %}
+      <form method="post" action="/cart/add">
+        <input type="hidden" name="sku" value="{{ product.sku }}">
+        <button>Add to cart</button>
+      </form>
+    {% else %}
+      <p class="muted">Out of stock</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>Nothing matches that search.</p>
+  {% endfor %}
+</div>
+{% endblock %}

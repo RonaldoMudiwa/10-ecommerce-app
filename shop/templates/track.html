@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Track an order - Outdoor Shop{% endblock %}
+{% block content %}
+<h1>Track an order</h1>
+<form method="post" action="/track" class="card">
+  <label for="order_id">Order number</label>
+  <input id="order_id" name="order_id" inputmode="numeric" value="{{ order_id }}" required>
+  <label for="email">Email you ordered with</label>
+  <input id="email" name="email" type="email" value="{{ email }}" required>
+  <p><button>Find my order</button></p>
+</form>
+{% endblock %}

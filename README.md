@@ -10,10 +10,10 @@ together into one full-stack app.
 
 ## Status
 
-Day 5 of 7. Money, products with search, a shopping cart, customers,
+Day 6 of 7. Money, products with search, a shopping cart, customers,
 SQLite storage, a full checkout (discount codes, delivery, payments,
-orders, shipping and cancelling), a web API with FastAPI, and accounts
-with logging in and admin. 238 tests.
+orders, shipping and cancelling), a web API with FastAPI, accounts with
+logging in and admin, and web pages for shoppers. 258 tests.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 pytest --cov
-python -m shop                  # then open http://127.0.0.1:8000/docs
+python -m shop                  # the shop is at http://127.0.0.1:8000, the API at /docs
 ```
 
 ## Money in whole pennies
@@ -418,6 +418,46 @@ How it's kept safe (the same ideas as Week 4, kept small):
 | 403 | `forbidden` | Logged in, but not an admin |
 | 409 | `order_status` | Like cancelling an order that's already shipped |
 
+## The web pages
+
+Run `python -m shop` and open **http://127.0.0.1:8000** in a browser.
+
+| Page | What's on it |
+| --- | --- |
+| `/` | Every product, with search and a category filter |
+| `/products/{sku}` | One product, with how many are left |
+| `/cart` | The cart: change how many, remove things, add a discount code |
+| `/checkout` | Name, address and a pretend card, then pay |
+| `/track` | Look up an order with its number and email |
+
+The pages are made with **Jinja2 templates**: HTML files with gaps that
+get filled in, like a mail merge letter. `base.html` has the header and
+style, and every other page fills in its own middle part. There's no
+JavaScript: every button is a normal HTML form, so it works in any
+browser.
+
+The pages use **the same `Shop` as the API**, so a rule like "no more
+than 10 of one product" can never be different on the website and in the
+API.
+
+A few details that matter:
+
+- **The cart id lives in a cookie**, like a cloakroom ticket. It's
+  `HttpOnly`, so scripts on the page can't read it, and `SameSite=Lax`,
+  so another website can't make your browser send our forms with it.
+- **Everything is escaped.** A product called `<script>` shows up as
+  text, and can't run as code. There's a test for that.
+- **Post, then redirect.** After adding to the cart, the browser is sent
+  to the cart page with a 303 redirect. Pressing refresh then just
+  reloads the cart, instead of adding the same thing again.
+- **Mistakes are explained on the page**, not as a crash: "Sorry, only 4
+  of Family Tent left." If paying fails, the checkout form comes back
+  with what was typed, so nothing has to be typed twice.
+- **The thank you page is shown straight after paying.** Refreshing it
+  can't order twice, because the cart is gone by then.
+- **Tracking an order needs its number and the email**, the same rule as
+  the API (both use `Shop.order_for_email()`).
+
 ## Project layout
 
 ```
@@ -441,6 +481,8 @@ shop/
   accounts.py     passwords, log ins and admins
   accounts_api.py the API endpoints for accounts, my orders and admin
   errors.py       one shape for every error
+  pages.py        the web pages for shoppers
+  templates/      the HTML templates for the pages
   app.py          builds the FastAPI app
   main.py         the app the web server runs
   exceptions.py   the shop's own errors
