@@ -14,7 +14,8 @@
   <input id="email" name="email" type="email" value="{{ form.email }}" required maxlength="120">
   <label for="line1">Address</label>
   <input id="line1" name="line1" value="{{ form.line1 }}" required maxlength="100">
-  <input name="line2" value="{{ form.line2 }}" maxlength="100" aria-label="Address line 2">
+  <input name="line2" value="{{ form.line2 }}" maxlength="100" aria-label="Address line 2"
+         placeholder="Flat or building (if needed)">
   <label for="town">Town</label>
   <input id="town" name="town" value="{{ form.town }}" required maxlength="60">
   <label for="postcode">Postcode</label>

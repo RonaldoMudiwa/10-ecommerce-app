@@ -10,10 +10,11 @@ together into one full-stack app.
 
 ## Status
 
-Day 6 of 7. Money, products with search, a shopping cart, customers,
-SQLite storage, a full checkout (discount codes, delivery, payments,
-orders, shipping and cancelling), a web API with FastAPI, accounts with
-logging in and admin, and web pages for shoppers. 258 tests.
+Finished (version 1.0.0). Money, products with search, a shopping cart,
+customers, SQLite storage, a full checkout (discount codes, delivery,
+payments, orders, shipping and cancelling), a web API with FastAPI,
+accounts with logging in and admin, and web pages for shoppers. 261
+tests, 100% coverage.
 
 ## Getting started
 
@@ -458,6 +459,95 @@ A few details that matter:
 - **Tracking an order needs its number and the email**, the same rule as
   the API (both use `Shop.order_for_email()`).
 
+## How it's built
+
+```
+   Browser                          Another program
+      |                                    |
+  pages.py  (HTML forms)            api.py, accounts_api.py  (JSON)
+      |                                    |
+      +-----------------+------------------+
+                        |
+                      Shop          one place that joins everything up
+                        |
+   +----------+---------+---------+-------------+
+   |          |         |         |             |
+ Cart    CheckoutService  AccountService   DiscountCodes, DeliveryPolicy,
+ CartStore    |              |             PaymentGateway
+              |              |
+   ProductRepository  OrderRepository  CustomerRepository  AccountStore
+              |              |              |                  |
+              +--------------+------+-------+------------------+
+                                    |
+                           Database (SQLite)
+```
+
+The layers only talk downwards. The pages and the API never touch the
+database. They ask `Shop`, which asks the services, which use the
+repositories. It's like a restaurant: customers talk to waiters, waiters
+talk to the kitchen, and only the kitchen opens the fridge.
+
+The main ideas:
+
+- **Base classes as plugs.** `ProductRepository`, `OrderRepository`,
+  `CustomerRepository`, `AccountStore`, `Discount`, `DeliveryPolicy` and
+  `PaymentGateway` each say what a piece must do. The memory and SQLite
+  stores pass the same tests, and a real payment company could replace
+  the fake one without the checkout changing.
+- **Values that check themselves.** `Money`, `Product`, `Customer`,
+  `Address` and `Order` can't be made with bad values, and can't be
+  changed once made.
+- **Everything passed in.** The checkout is given its stores, payment
+  company, clock and transaction, so tests can hand it fakes.
+- **All or nothing.** Paying, taking stock and saving the order happen in
+  one transaction.
+- **Never trust what comes in.** The cart is re-checked at checkout,
+  unknown JSON fields are refused, SQL uses placeholders, and HTML is
+  escaped.
+
+## Tests
+
+```bash
+pytest            # 261 tests
+pytest --cov      # 100% line and branch coverage
+```
+
+- **Every store is tested twice:** once in memory and once in SQLite.
+- **API tests** use FastAPI's `TestClient` with a fresh shop in memory,
+  so each test starts clean.
+- **Page tests** post real forms and check the HTML, including that
+  `<script>` in a product name is escaped.
+- **`test_end_to_end.py`** goes through the shop like real people, with
+  a real database file: a guest shops on the website with a discount
+  code; an admin changes a price and adds a product, a customer buys
+  them, the admin ships it and the customer can no longer cancel; then
+  the shop is "restarted" to check orders, accounts and stock are kept
+  and carts aren't.
+- Password hashing uses 1,000 rounds in tests (600,000 in the real shop),
+  so the tests stay quick.
+- The tests never go online and no real money moves. The build fails if
+  coverage drops below 95%.
+
+## What I learned this week
+
+- **How the layers of a full-stack app fit together**: pages and API on
+  top, a service layer with the rules, and the database at the bottom.
+- **Never trust the cart.** Prices and stock can change between adding
+  something and paying for it, so checkout looks everything up again.
+- **Transactions**, and why paying, taking stock and saving the order
+  must all happen or none of them.
+- **Race conditions:** two people buying the last tent at once, and how a
+  lock or a transaction stops both getting it.
+- **One set of rules, two ways in.** The API and the web pages share the
+  same `Shop`, so they can never disagree.
+- **Small security details add up:** hashed passwords and tokens, the
+  same answer for a wrong email and a wrong password, 404 instead of 403
+  for other people's orders, HttpOnly and SameSite cookies, escaping HTML.
+- **Look at the real thing.** Opening the pages in a browser showed
+  problems the tests couldn't, like an address box with no label.
+- **Check your own sums.** Twice a test's hand-worked number was wrong,
+  not the code. One had forgotten the £3.99 delivery.
+
 ## Project layout
 
 ```
@@ -467,7 +557,7 @@ shop/
   cart.py         the shopping cart
   customers.py    Customer, Address, and where customers are kept
   database.py     the SQLite connection, migrations and transactions
-  sqlite_store.py products, customers and orders saved in SQLite
+  sqlite_store.py products, customers, orders and accounts saved in SQLite
   sample_data.py  12 made up products for demos
   discounts.py    discount codes
   delivery.py     delivery charges
@@ -486,7 +576,7 @@ shop/
   app.py          builds the FastAPI app
   main.py         the app the web server runs
   exceptions.py   the shop's own errors
-tests/            one test file for each module
+tests/            one test file for each part, plus end to end tests
 ```
 
 ## Week plan
